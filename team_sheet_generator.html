@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SANLAM FIVES – Team Sheet Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #ECEFF1; color: #1a1a1a; min-height: 100vh; }
+
+    /* ── Header ── */
+    header {
+      background: #1B5E20; color: white;
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    header .title-group { display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 1.25rem; }
+    header p  { font-size: 0.78rem; opacity: 0.75; margin-top: 2px; }
+
+    #statusBanner {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.8rem; padding: 5px 12px; border-radius: 20px; cursor: default;
+      transition: background 0.3s;
+    }
+    #statusBanner.online  { background: rgba(255,255,255,0.2); color: #fff; }
+    #statusBanner.offline { background: #F44336; color: #fff; }
+    #statusBanner.syncing { background: rgba(255,255,255,0.12); color: #ccc; }
+    #statusDot { width: 8px; height: 8px; border-radius: 50%; background: #69F0AE; }
+    #statusBanner.offline #statusDot { background: #fff; }
+    #statusBanner.syncing #statusDot { background: #FFD54F; }
+
+    /* ── Layout ── */
+    .container {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 18px; padding: 18px; max-width: 1200px; margin: 0 auto;
+    }
+    .panel { background: white; border-radius: 10px; padding: 18px; box-shadow: 0 1px 5px rgba(0,0,0,0.09); }
+
+    /* ── Section titles ── */
+    .sec {
+      font-size: 0.75rem; font-weight: bold; color: #1B5E20;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      margin: 16px 0 8px; padding-bottom: 5px; border-bottom: 2px solid #E8F5E9;
+    }
+    .sec:first-child { margin-top: 0; }
+
+    /* ── Form controls ── */
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 0.78rem; font-weight: bold; color: #555; margin-bottom: 4px; }
+    .field input[type="date"],
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select {
+      width: 100%; padding: 7px 10px; border: 1px solid #ddd; border-radius: 6px;
+      font-size: 0.88rem; background: #fafafa; color: #1a1a1a;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: #2E7D32; background: #fff; }
+
+    /* ── Badges ── */
+    .counts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+    .badge {
+      padding: 3px 10px; border-radius: 20px;
+      font-size: 0.75rem; font-weight: bold; white-space: nowrap;
+    }
+    .badge.blue   { background: #E3F2FD; color: #1565C0; }
+    .badge.green  { background: #E8F5E9; color: #1B5E20; }
+    .badge.orange { background: #FFF3E0; color: #E65100; }
+    .badge.gameon { background: #1B5E20; color: #fff; }
+    .badge.warn   { background: #FFF9C4; color: #F57F17; }
+
+    /* ── Players table ── */
+    .players-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .players-table thead tr { background: #1B5E20; color: white; }
+    .players-table th {
+      padding: 7px 8px; font-weight: 600; font-size: 0.75rem;
+      text-align: center; white-space: nowrap;
+    }
+    .players-table th.left { text-align: left; padding-left: 10px; }
+    .players-table td { padding: 5px 8px; border-bottom: 1px solid #f0f0f0; text-align: center; vertical-align: middle; }
+    .players-table td.left { text-align: left; padding-left: 10px; }
+    .players-table tr:last-child td { border-bottom: none; }
+    .players-table tr:hover { background: #FAFAFA; }
+    .players-table tr.opted { background: #F1F8F1; }
+    .players-table tr.opted:hover { background: #E8F5E9; }
+    .players-table input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; accent-color: #1B5E20; }
+
+    /* Balance pills */
+    .bal-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 12px;
+      font-size: 0.72rem; font-weight: bold; min-width: 48px; text-align: center;
+    }
+    .bal-pill.ok       { background: #E8F5E9; color: #1B5E20; }
+    .bal-pill.low      { background: #FFF3E0; color: #E65100; }
+    .bal-pill.zero     { background: #FAFAFA; color: #999; border: 1px solid #eee; }
+    .bal-pill.dash     { background: transparent; color: #ccc; }
+    .bal-pill.infinite { background: #E8EAF6; color: #3949AB; letter-spacing: 0.05em; }
+
+    /* Player tags */
+    .tag {
+      display: inline-block; font-size: 0.65rem; border-radius: 8px;
+      padding: 1px 5px; margin-left: 4px; vertical-align: middle; white-space: nowrap;
+    }
+    .tag.balance   { background: #E8F5E9; color: #2E7D32; }
+    .tag.organiser { background: #E8EAF6; color: #3949AB; }
+
+    /* ── Duties grid ── */
+    .duties-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+    /* ── Top-up panel ── */
+    .topup-toggle {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.78rem; font-weight: bold; color: #1565C0;
+      cursor: pointer; margin-top: 4px; user-select: none; float: right;
+    }
+    .topup-toggle:hover { text-decoration: underline; }
+    #topupForm { display: none; margin-top: 10px; }
+    #topupForm.open { display: block; }
+    .topup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .topup-msg { font-size: 0.8rem; margin-top: 6px; padding: 6px 10px; border-radius: 5px; }
+    .topup-msg.ok  { background: #E8F5E9; color: #1B5E20; }
+
+    #transferForm { display: none; margin-top: 10px; }
+    #transferForm.open { display: block; }
+    .transfer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .transfer-msg { font-size: 0.8rem; margin-top: 6px; padding: 6px 10px; border-radius: 5px; }
+    .transfer-msg.ok  { background: #E8F5E9; color: #1B5E20; }
+    .topup-msg.err { background: #FFEBEE; color: #C62828; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: block; width: 100%; padding: 10px; border: none; border-radius: 8px;
+      font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: background 0.15s;
+      margin-top: 8px; letter-spacing: 0.02em;
+    }
+    .btn-green   { background: #1B5E20; color: #fff; }
+    .btn-green:hover  { background: #2E7D32; }
+    .btn-blue    { background: #1565C0; color: #fff; }
+    .btn-blue:hover   { background: #1976D2; }
+    .btn-outline { background: white; color: #1B5E20; border: 2px solid #1B5E20; }
+    .btn-outline:hover { background: #E8F5E9; }
+    .btn.copied  { background: #388E3C; color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+
+    /* ── Right panel & tabs ── */
+    .preview-panel { position: sticky; top: 18px; }
+
+    .tab-bar {
+      display: flex; gap: 0; margin-bottom: 14px;
+      border-bottom: 2px solid #E8F5E9;
+    }
+    .tab-btn {
+      padding: 7px 18px; font-size: 0.82rem; font-weight: bold;
+      border: none; background: none; cursor: pointer; color: #888;
+      border-bottom: 3px solid transparent; margin-bottom: -2px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: #1B5E20; }
+    .tab-btn.active { color: #1B5E20; border-bottom-color: #1B5E20; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .message-box {
+      background: #1e1e1e; color: #e8e8e8;
+      border-radius: 8px; padding: 15px 17px;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      font-size: 0.87rem; line-height: 1.65; white-space: pre-wrap;
+      min-height: 240px; max-height: calc(100vh - 360px); overflow-y: auto;
+    }
+    .char-count { font-size: 0.72rem; color: #aaa; text-align: right; margin-top: 4px; }
+
+    /* ── Confirm modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.45); z-index: 100;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: white; border-radius: 12px; padding: 24px;
+      max-width: 420px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.18);
+    }
+    .modal h3 { font-size: 1.05rem; color: #1B5E20; margin-bottom: 12px; }
+    .modal p  { font-size: 0.88rem; color: #444; margin-bottom: 10px; }
+    .modal ul { font-size: 0.85rem; color: #333; padding-left: 18px; margin-bottom: 14px; }
+    .modal ul li { margin-bottom: 3px; }
+    .modal-btns { display: flex; gap: 10px; }
+    .modal-btns .btn { margin-top: 0; }
+
+    #refreshBar { font-size: 0.72rem; color: #999; text-align: right; margin-top: 4px; }
+
+    @media (max-width: 760px) {
+      .container { grid-template-columns: 1fr; }
+      .preview-panel { position: static; }
+      .duties-grid, .topup-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ───────────────────────────────────────── -->
+<header>
+  <div class="title-group">
+    <span style="font-size:1.8rem">⚽</span>
+    <div>
+      <h1>SANLAM FIVES – Team Sheet Generator</h1>
+      <p>Generate WhatsApp messages for Wednesday games</p>
+    </div>
+  </div>
+  <div id="statusBanner" class="syncing" title="Connection to local ledger server">
+    <div id="statusDot"></div>
+    <span id="statusText">Connecting…</span>
+  </div>
+</header>
+
+<!-- ── Main layout ──────────────────────────────────── -->
+<div class="container">
+
+  <!-- ══ LEFT PANEL ══════════════════════════════════ -->
+  <div class="panel">
+
+    <div class="sec">Game Date</div>
+    <div class="field">
+      <label>Next Wednesday</label>
+      <input type="date" id="gameDate" onchange="handleDateChange()">
+    </div>
+
+    <div class="sec">Players</div>
+    <div class="counts">
+      <span class="badge blue">Opted in: <span id="optedCount">0</span></span>
+      <span class="badge green">Paid (balance): <span id="balPaidCount">0</span></span>
+      <span class="badge orange">Unpaid / Cash: <span id="unpaidCount">0</span></span>
+      <span class="badge gameon" id="gameOnBadge" style="display:none">⚽ GAME ON</span>
+      <span class="badge warn"   id="needMoreBadge" style="display:none">Need <span id="needMore">0</span> more</span>
+    </div>
+
+    <table class="players-table">
+      <thead>
+        <tr>
+          <th class="left">Player</th>
+          <th>Balance</th>
+          <th>Opted In</th>
+          <th>Paid</th>
+        </tr>
+      </thead>
+      <tbody id="playerList"></tbody>
+    </table>
+
+    <!-- Deduct button lives here, shown only when server is online -->
+    <div id="deductSection" style="display:none;margin-top:10px">
+      <button class="btn btn-green" style="margin-top:0" onclick="openConfirmModal()">
+        💳 Deduct from Balances
+      </button>
+      <div id="deductResult" style="display:none" class="topup-msg"></div>
+    </div>
+
+    <div class="sec" style="margin-top:18px">Duties</div>
+    <div class="duties-grid">
+      <div class="field">
+        <label>🦺 Bibs</label>
+        <select id="bibsBringer" onchange="generateAll()"><option value="">Select…</option></select>
+      </div>
+      <div class="field">
+        <label>🔑 Gate Code</label>
+        <input type="text" id="gateCode" placeholder="e.g. 1234#" oninput="generateAll()">
+      </div>
+    </div>
+
+    <!-- ── Top-up panel ── -->
+    <div class="sec" style="margin-top:18px">
+      Record Top-Up
+      <span id="topupToggle" class="topup-toggle" onclick="toggleTopup()">＋ Add</span>
+    </div>
+    <div id="topupForm">
+      <div class="topup-grid">
+        <div class="field">
+          <label>Player</label>
+          <select id="topupPlayer"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>Amount (R)</label>
+          <input type="number" id="topupAmount" min="1" step="1" placeholder="e.g. 105">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="topupDate">
+        </div>
+        <div class="field">
+          <label>Note</label>
+          <input type="text" id="topupNote" placeholder="EFT / Cash">
+        </div>
+      </div>
+      <button class="btn btn-blue" onclick="submitTopup()">Add Top-Up to Ledger</button>
+      <div id="topupMsg" style="display:none" class="topup-msg"></div>
+    </div>
+
+    <!-- ── Transfer Credit panel ── -->
+    <div class="sec" style="margin-top:18px">
+      Transfer Credit
+      <span id="transferToggle" class="topup-toggle" onclick="toggleTransfer()">＋ Add</span>
+    </div>
+    <div id="transferForm">
+      <div class="transfer-grid">
+        <div class="field">
+          <label>From (pays)</label>
+          <select id="transferFrom"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>To (receives)</label>
+          <select id="transferTo"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>Amount (R)</label>
+          <input type="number" id="transferAmount" min="1" step="1" value="35">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="transferDate">
+        </div>
+      </div>
+      <div class="field">
+        <label>Note</label>
+        <input type="text" id="transferNote" placeholder="Credit transfer">
+      </div>
+      <button class="btn btn-blue" onclick="submitTransfer()">Record Transfer</button>
+      <div id="transferMsg" style="display:none" class="transfer-msg"></div>
+    </div>
+
+  </div>
+
+  <!-- ══ RIGHT PANEL ═════════════════════════════════ -->
+  <div class="panel preview-panel">
+
+    <!-- Tab bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('teamsheet', this)">⚽ Team Sheet</button>
+      <button class="tab-btn"        onclick="switchTab('balances',  this)">💰 Balances</button>
+    </div>
+
+    <!-- ── Tab: Team Sheet ── -->
+    <div id="tab-teamsheet" class="tab-pane active">
+      <div class="sec">
+        Message Preview
+        <span id="refreshBar" style="float:right;margin-top:1px;font-size:0.72rem;color:#999;font-weight:normal;text-transform:none;letter-spacing:0">–</span>
+      </div>
+      <div class="message-box" id="teamsheetOutput">Fill in the details on the left to generate the message.</div>
+      <div class="char-count" id="teamsheetChars"></div>
+      <button class="btn btn-outline" id="copyTeamBtn" onclick="copyMsg('teamsheetOutput', 'copyTeamBtn')" style="margin-top:8px">
+        📋 Copy to Clipboard
+      </button>
+    </div>
+
+    <!-- ── Tab: Balances ── -->
+    <div id="tab-balances" class="tab-pane">
+      <div class="sec">Message Preview</div>
+      <div class="message-box" id="balancesOutput">Connect to the server to generate a balances message.</div>
+      <div class="char-count" id="balancesChars"></div>
+      <button class="btn btn-outline" id="copyBalBtn" onclick="copyMsg('balancesOutput', 'copyBalBtn')" style="margin-top:8px">
+        📋 Copy to Clipboard
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Confirm modal ─────────────────────────────────── -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal">
+    <h3>⚽ Save Game Roster</h3>
+    <p>The following will be recorded for this game:</p>
+    <ul id="modalDeductList" style="padding-left:18px;margin:8px 0"></ul>
+    <p id="modalWarning" style="color:#E65100;display:none"></p>
+    <div class="modal-btns">
+      <button class="btn btn-green" style="flex:1" onclick="saveGame()">Save Game</button>
+      <button class="btn btn-outline" style="flex:1" onclick="closeConfirmModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  Constants & state
+// ═══════════════════════════════════════════════════════
+const ORGANISER = "Alain Williams";
+
+const FALLBACK_PLAYERS = [
+  "Adan Patience","Alain Williams","Allistaire Fischer","Alrich Bergoer","Avi Dhevdath",
+  "Bonginhlanhla Mkhize","Clint Newkirk","Ernest Dyers","Fuad Abrahams",
+  "Gavin Hodder","Katlego","Keyron Williams","Kyle Harris","Kyle Patience",
+  "Liam Majiet","Matthew Harris","Matthew Oliver","Noah Lakey",
+  "Richard Bergoer","Ross Wentzel","Shiwaan Rahman","Teboho Ntsiane",
+  "Thelston Mitchell","Thiagan Padiachy","Thavanesan Mudaly",
+];
+
+let serverOnline      = false;
+let playerBalances    = {};   // name → balance
+let playerInfinite    = {};   // name → bool
+let refreshTimer      = null;
+let lastRefreshed     = null;
+let currentPlayers    = [];   // ordered list as built
+let loadedGameStatus  = {};   // name → status for players restored from game roster
+                               // guards applyServerData() from overwriting historical state
+
+// ═══════════════════════════════════════════════════════
+//  Boot
+// ═══════════════════════════════════════════════════════
+window.addEventListener("DOMContentLoaded", () => {
+  buildTable(FALLBACK_PLAYERS);
+  setNextWednesday();
+  document.getElementById("topupDate").value      = new Date().toISOString().split("T")[0];
+  document.getElementById("transferDate").value   = new Date().toISOString().split("T")[0];
+  generateAll();
+  connectToServer();
+  startPolling();
+});
+
+function setNextWednesday() {
+  const now  = new Date();
+  const diff = (3 - now.getDay() + 7) % 7 || 7;
+  const next = new Date(now); next.setDate(now.getDate() + diff);
+  document.getElementById("gameDate").value = next.toISOString().split("T")[0];
+}
+
+// ── Date change: auto-populate from ledger ──────────────────
+async function handleDateChange() {
+  generateAll();                     // redraw message immediately with new date
+  if (!serverOnline) return;
+
+  const dateStr = document.getElementById("gameDate").value;  // ISO: "2026-04-02"
+
+  try {
+    const res    = await fetch(`/api/game?game_id=${encodeURIComponent(dateStr)}`);
+    const data   = await res.json();
+    const roster = data.players || [];
+
+    // Always reset first so switching dates gives a clean slate
+    resetAllCheckboxes();
+
+    if (roster.length > 0) {
+      // Build lookup: name → status and populate the polling guard
+      const rosterMap = {};
+      roster.forEach(p => {
+        rosterMap[p.name]       = p.status;
+        loadedGameStatus[p.name] = p.status;   // guard against applyServerData overwrite
+      });
+
+      currentPlayers.forEach((name, i) => {
+        const status = rosterMap[name];
+        if (!status) return;
+
+        const optedCb = document.getElementById(`opted-${i}`);
+        const paidCb  = document.getElementById(`paid-${i}`);
+        const row     = document.getElementById(`row-${i}`);
+
+        if (optedCb) { optedCb.checked = true; }
+        if (row)     { row.className = "opted"; }
+
+        if (status === "paid_balance" || status === "paid_cash") {
+          // Paid — enable + check, but NO auto-tag (already recorded/deducted)
+          if (paidCb) { paidCb.disabled = false; paidCb.checked = true; }
+        } else {
+          // opted_in only — enable but not checked
+          if (paidCb) { paidCb.disabled = false; }
+        }
+        // Never show auto-tag on date-load — prevents re-deduction
+      });
+    }
+
+    generateAll();
+  } catch (err) {
+    console.error("game lookup failed:", err);
+  }
+}
+
+function resetAllCheckboxes() {
+  loadedGameStatus = {};   // clear historical guard so fresh date starts clean
+  currentPlayers.forEach((_, i) => {
+    const opted   = document.getElementById(`opted-${i}`);
+    const paid    = document.getElementById(`paid-${i}`);
+    const autoTag = document.getElementById(`autotag-${i}`);
+    const row     = document.getElementById(`row-${i}`);
+    if (opted)   { opted.checked = false; }
+    if (paid)    { paid.checked = false; paid.disabled = true; }
+    if (autoTag) { autoTag.style.display = "none"; }
+    if (row)     { row.className = ""; }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  Build player table
+// ═══════════════════════════════════════════════════════
+function buildTable(names) {
+  currentPlayers = names;
+  const tbody   = document.getElementById("playerList");
+  const bibsSel = document.getElementById("bibsBringer");
+  const tupSel  = document.getElementById("topupPlayer");
+  const trfFrom = document.getElementById("transferFrom");
+  const trfTo   = document.getElementById("transferTo");
+
+  tbody.innerHTML = "";
+  [bibsSel, tupSel, trfFrom, trfTo].forEach(s => { while (s.options.length > 1) s.remove(1); });
+
+  names.forEach((name, i) => {
+    const isOrg = name === ORGANISER;
+    const tr = document.createElement("tr");
+    tr.id = `row-${i}`;
+    if (isOrg) tr.dataset.organiser = "true";
+    tr.innerHTML = `
+      <td class="left">
+        ${name}
+        <span class="tag balance"   id="autotag-${i}"  style="display:none">💳 balance</span>
+        <span class="tag organiser" id="orgtag-${i}"   style="display:none">🏟️ organiser</span>
+      </td>
+      <td><span class="bal-pill dash" id="bal-${i}">–</span></td>
+      <td><input type="checkbox" id="opted-${i}" onchange="handleOpted(${i})"></td>
+      <td><input type="checkbox" id="paid-${i}"  onchange="handlePaid(${i})" disabled></td>
+    `;
+    tbody.appendChild(tr);
+
+    // Populate dropdowns
+    const ob = document.createElement("option"); ob.value = name; ob.textContent = name; bibsSel.appendChild(ob);
+    if (!isOrg) {
+      const o = document.createElement("option"); o.value = name; o.textContent = name; tupSel.appendChild(o);
+      const o2 = document.createElement("option"); o2.value = name; o2.textContent = name; trfFrom.appendChild(o2);
+      const o3 = document.createElement("option"); o3.value = name; o3.textContent = name; trfTo.appendChild(o3);
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  Server connection & data
+// ═══════════════════════════════════════════════════════
+async function connectToServer() {
+  setStatus("syncing", "Connecting…");
+
+  // ── 1. Health check (best-effort — ignore if endpoint not yet available) ──
+  let ledgerWarning = null;
+  try {
+    const statusRes = await fetch("/api/status", { signal: AbortSignal.timeout(15000) });
+    if (statusRes.ok) {
+      const s = await statusRes.json();
+      if (!s.db_ok) {
+        ledgerWarning = `Database error – ${s.error || "could not connect to Supabase"}`;
+      }
+    }
+  } catch (_) { /* server may not have /api/status yet — fall through */ }
+
+  if (ledgerWarning) {
+    setStatus("offline", ledgerWarning);
+    console.warn("[SANLAM FIVES]", ledgerWarning);
+    return;
+  }
+
+  // ── 2. Load players ────────────────────────────────────────────────────────
+  try {
+    const data = await fetchPlayers();
+    applyServerData(data.players);
+    serverOnline = true;
+    lastRefreshed = new Date();
+    setStatus("online", "Live – ledger connected");
+    document.getElementById("deductSection").style.display = "block";
+    updateRefreshBar();
+  } catch (err) {
+    const msg = err.message || "Could not reach server";
+    console.warn("[SANLAM FIVES] Connection failed:", msg);
+    setStatus("offline", `Offline – ${msg}`);
+    document.getElementById("deductSection").style.display = "none";
+  }
+}
+
+async function fetchPlayers() {
+  const res  = await fetch("/api/players", { signal: AbortSignal.timeout(15000) });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+function applyServerData(players) {
+  // Rebuild table if server returns a different set of players
+  const serverNames = players.map(p => p.name);
+  if (JSON.stringify(serverNames) !== JSON.stringify(currentPlayers)) {
+    // Preserve opt-in / paid state before rebuild
+    const state = captureState();
+    buildTable(serverNames);
+    restoreState(state);
+  }
+
+  // Update balance maps
+  playerBalances = {};
+  playerInfinite = {};
+  players.forEach(p => {
+    playerBalances[p.name] = p.balance;
+    playerInfinite[p.name] = p.infinite || false;
+  });
+
+  // Refresh balance pills and auto-paid state
+  currentPlayers.forEach((name, i) => {
+    const infinite = playerInfinite[name];
+    const balance  = playerBalances[name];
+    const pill     = document.getElementById(`bal-${i}`);
+    const orgTag   = document.getElementById(`orgtag-${i}`);
+
+    if (pill) {
+      if (infinite) {
+        pill.className   = "bal-pill infinite"; pill.textContent = "∞";
+      } else if (balance === undefined) {
+        pill.className   = "bal-pill dash";     pill.textContent = "–";
+      } else if (balance >= 35) {
+        pill.className   = "bal-pill ok";       pill.textContent = `R${balance}`;
+      } else if (balance > 0) {
+        pill.className   = "bal-pill low";      pill.textContent = `R${balance}`;
+      } else {
+        pill.className   = "bal-pill zero";     pill.textContent = "R0";
+      }
+    }
+
+    // Organiser tag
+    if (orgTag) orgTag.style.display = infinite ? "inline" : "none";
+
+    // Auto-check paid if opted-in and can now pay.
+    // Only skip players already settled as paid_balance or paid_cash — those must
+    // not get a new auto-tag (would cause duplicate deduction).
+    // Players loaded as opted_in haven't been deducted yet, so let the normal
+    // balance check run — this handles the "topped up after game was saved" case.
+    const optedCb   = document.getElementById(`opted-${i}`);
+    const paidCb    = document.getElementById(`paid-${i}`);
+    const loaded    = loadedGameStatus[name];
+    const alreadyPaid = loaded === "paid_balance" || loaded === "paid_cash";
+    if (optedCb && optedCb.checked && !alreadyPaid) {
+      if (infinite || (balance !== undefined && balance >= 35)) {
+        paidCb.checked = true;
+        if (!infinite) document.getElementById(`autotag-${i}`).style.display = "inline";
+      } else {
+        // balance dropped below threshold — un-auto-check if it was auto
+        if (document.getElementById(`autotag-${i}`).style.display !== "none") {
+          paidCb.checked = false;
+          document.getElementById(`autotag-${i}`).style.display = "none";
+        }
+      }
+    }
+  });
+
+  generateAll();
+}
+
+async function refreshBalances() {
+  if (!serverOnline) return;
+  setStatus("syncing", "Refreshing…");
+  try {
+    const data = await fetchPlayers();
+    applyServerData(data.players);
+    lastRefreshed       = new Date();
+    secondsUntilRefresh = POLL_INTERVAL;
+    setStatus("online", "Live – ledger connected");
+    updateRefreshBar();
+  } catch {
+    goOffline();
+  }
+}
+
+function goOffline() {
+  serverOnline = false;
+  setStatus("offline", "Offline – manual mode");
+  document.getElementById("deductSection").style.display = "none";
+}
+
+const POLL_INTERVAL = 30;   // seconds
+let   countdownTimer = null;
+let   secondsUntilRefresh = POLL_INTERVAL;
+
+function startPolling() {
+  if (refreshTimer)   clearInterval(refreshTimer);
+  if (countdownTimer) clearInterval(countdownTimer);
+
+  secondsUntilRefresh = POLL_INTERVAL;
+  refreshTimer   = setInterval(async () => {
+    secondsUntilRefresh = POLL_INTERVAL;
+    await refreshBalances();
+  }, POLL_INTERVAL * 1000);
+
+  countdownTimer = setInterval(() => {
+    if (!serverOnline) return;
+    secondsUntilRefresh = Math.max(0, secondsUntilRefresh - 1);
+    updateRefreshBar();
+  }, 1000);
+}
+
+function setStatus(state, text) {
+  document.getElementById("statusBanner").className = state;
+  document.getElementById("statusText").textContent = text;
+}
+
+function updateRefreshBar() {
+  if (!lastRefreshed) return;
+  const t   = lastRefreshed.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const bar = document.getElementById("refreshBar");
+  if (bar) bar.textContent = `Updated ${t} · next in ${secondsUntilRefresh}s`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  State helpers (preserve opt-in across table rebuild)
+// ═══════════════════════════════════════════════════════
+function captureState() {
+  const s = {};
+  currentPlayers.forEach((name, i) => {
+    const opted = document.getElementById(`opted-${i}`);
+    const paid  = document.getElementById(`paid-${i}`);
+    if (opted) s[name] = { opted: opted.checked, paid: paid ? paid.checked : false };
+  });
+  return s;
+}
+
+function restoreState(s) {
+  currentPlayers.forEach((name, i) => {
+    if (!s[name]) return;
+    const opted = document.getElementById(`opted-${i}`);
+    const paid  = document.getElementById(`paid-${i}`);
+    if (opted && s[name].opted) {
+      opted.checked = true;
+      if (paid) { paid.disabled = false; paid.checked = s[name].paid; }
+      const row = document.getElementById(`row-${i}`);
+      if (row) row.className = "opted";
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  Checkbox handlers
+// ═══════════════════════════════════════════════════════
+function handleOpted(i) {
+  const name     = currentPlayers[i];
+  const opted    = document.getElementById(`opted-${i}`).checked;
+  const paidCb   = document.getElementById(`paid-${i}`);
+  const row      = document.getElementById(`row-${i}`);
+  const autoTag  = document.getElementById(`autotag-${i}`);
+  const infinite = playerInfinite[name];
+  const balance  = playerBalances[name];
+
+  paidCb.disabled = !opted;
+
+  if (!opted) {
+    paidCb.checked        = false;
+    autoTag.style.display = "none";
+    row.className         = "";
+  } else {
+    row.className = "opted";
+    if (infinite) {
+      paidCb.checked = true;  // organiser always paid, no deduction tag
+    } else if (balance !== undefined && balance >= 35) {
+      paidCb.checked        = true;
+      autoTag.style.display = "inline";
+    }
+  }
+  generateAll();
+}
+
+function handlePaid(i) {
+  const name    = currentPlayers[i];
+  const paidCb  = document.getElementById(`paid-${i}`);
+  const autoTag = document.getElementById(`autotag-${i}`);
+
+  if (paidCb.checked) {
+    // User manually ticked Paid — add auto-tag if this player hasn't been
+    // deducted yet and now has sufficient balance (e.g. topped up mid-game).
+    const loaded      = loadedGameStatus[name];
+    const alreadyPaid = loaded === "paid_balance" || loaded === "paid_cash";
+    const balance     = playerBalances[name];
+    if (!alreadyPaid && !playerInfinite[name] && balance !== undefined && balance >= 35) {
+      autoTag.style.display = "inline";
+    }
+  } else {
+    // Unchecking paid — always clear the auto-tag
+    autoTag.style.display = "none";
+  }
+  generateAll();
+}
+
+// ═══════════════════════════════════════════════════════
+//  Helpers
+// ═══════════════════════════════════════════════════════
+function getName(i) { return currentPlayers[i] || ""; }
+
+function isAutoBalancePaid(i) {
+  // True only if the 💳 auto-tag is showing (= will be deducted from ledger)
+  const tag = document.getElementById(`autotag-${i}`);
+  return tag && tag.style.display !== "none";
+}
+
+function formatDate(str) {
+  if (!str) return "{DATE}";
+  const [y, m, d] = str.split("-").map(Number);
+  const dt     = new Date(y, m - 1, d);
+  const days   = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  return `${days[dt.getDay()]}, ${d} ${months[m-1]} ${y}`;
+}
+
+function formatDateShort(str) {
+  if (!str) return "";
+  const [y, m, d] = str.split("-").map(Number);
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `${d} ${months[m-1]} ${y}`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Tab switching
+// ═══════════════════════════════════════════════════════
+function switchTab(id, btn) {
+  document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(`tab-${id}`).classList.add("active");
+  if (btn) btn.classList.add("active");
+}
+
+// ═══════════════════════════════════════════════════════
+//  Generate both messages
+// ═══════════════════════════════════════════════════════
+function generateAll() {
+  generateTeamSheet();
+  generateBalances();
+}
+
+/* ── Team Sheet ── */
+function generateTeamSheet() {
+  const dateStr = document.getElementById("gameDate").value;
+  const bibs    = document.getElementById("bibsBringer").value || "{BIBS_BRINGER}";
+  const gate    = document.getElementById("gateCode").value    || "{GATE_CODE}";
+
+  const paid = [], unpaid = [];
+  currentPlayers.forEach((_, i) => {
+    const optedCb = document.getElementById(`opted-${i}`);
+    const paidCb  = document.getElementById(`paid-${i}`);
+    if (!optedCb) return;
+    const name = getName(i);
+    if (optedCb.checked && paidCb.checked)  paid.push(name);
+    else if (optedCb.checked)               unpaid.push(name);
+  });
+
+  const total = paid.length + unpaid.length;
+
+  document.getElementById("optedCount").textContent   = total;
+  document.getElementById("balPaidCount").textContent = paid.length;
+  document.getElementById("unpaidCount").textContent  = unpaid.length;
+
+  if (total >= 12) {
+    document.getElementById("gameOnBadge").style.display   = "inline";
+    document.getElementById("needMoreBadge").style.display = "none";
+  } else {
+    document.getElementById("gameOnBadge").style.display   = "none";
+    document.getElementById("needMoreBadge").style.display = "inline";
+    document.getElementById("needMore").textContent        = 12 - total;
+  }
+
+  let msg = "🟧🟧 SANLAM FIVES 🟧🟧\n";
+  msg += `Next game: ${formatDate(dateStr)} @ 19h00, Sanlam Fives Court, Bellville (next to Zone Fitness behind Sanlam Head Office)\n\n`;
+  msg += `[Confirmed | Paid - ${paid.length}]\n`;
+  paid.forEach(p => msg += `- ${p}\n`);
+  if (unpaid.length > 0) {
+    msg += `\n[Confirmed | Unpaid - ${unpaid.length}]\n`;
+    unpaid.forEach(p => msg += `- ${p}\n`);
+  }
+  msg += `\n🦺Bibs: ${bibs}\n🔑Gate: ${gate}`;
+  if (total >= 12) {
+    msg += "\n\n⚽ GAME ON ⚽\nThose who haven't pre-paid, kindly make payment of R35 p.p. soonest to secure your spot";
+  }
+
+  setOutput("teamsheetOutput", "teamsheetChars", msg);
+}
+
+/* ── Balances ── */
+function generateBalances() {
+  const dateStr = document.getElementById("gameDate").value;
+
+  // Build sorted player list, excluding organiser accounts
+  const sufficient = [], insufficient = [];
+  currentPlayers.forEach((name) => {
+    if (playerInfinite[name]) return;   // skip organiser
+    const balance = playerBalances[name];
+    if (balance === undefined) return;  // server not connected
+    const games = Math.floor(balance / 35);
+    const gameLabel = games === 1 ? "1 game" : `${games} games`;
+    if (balance >= 35) {
+      sufficient.push({ name, balance, games, gameLabel });
+    } else {
+      insufficient.push({ name, balance });
+    }
+  });
+
+  if (sufficient.length === 0 && insufficient.length === 0) {
+    document.getElementById("balancesOutput").textContent =
+      "Connect to the server to generate a balances message.";
+    document.getElementById("balancesChars").textContent = "";
+    return;
+  }
+
+  // Sort: sufficient by balance desc, insufficient by balance desc
+  sufficient.sort((a, b) => b.balance - a.balance);
+  insufficient.sort((a, b) => b.balance - a.balance);
+
+  let msg = "🟧🟧 SANLAM FIVES 🟧🟧\n";
+  msg += `Player Balances – ${formatDate(dateStr)}\n`;
+
+  msg += `\n✅ Sufficient balance:\n`;
+  if (sufficient.length > 0) {
+    sufficient.forEach(({ name, balance, gameLabel }) => {
+      msg += `- ${name}: R${balance} [${gameLabel}]\n`;
+    });
+  } else {
+    msg += `- None\n`;
+  }
+
+  if (insufficient.length > 0) {
+    msg += `\n⚠️ Insufficient balance (< R35):\n`;
+    insufficient.forEach(({ name, balance }) => {
+      msg += `- ${name}: R${balance}\n`;
+    });
+    msg += `\nKindly top up your balance to secure your spot. R35 per game. 💰`;
+  }
+
+  setOutput("balancesOutput", "balancesChars", msg);
+}
+
+function setOutput(boxId, countId, msg) {
+  document.getElementById(boxId).textContent  = msg;
+  document.getElementById(countId).textContent = `${msg.length} characters`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Confirm modal & deduction
+// ═══════════════════════════════════════════════════════
+function openConfirmModal() {
+  const toDeduct = [], cashPaid = [], optedUnpaid = [];
+
+  currentPlayers.forEach((name, i) => {
+    const optedCb = document.getElementById(`opted-${i}`);
+    const paidCb  = document.getElementById(`paid-${i}`);
+    if (!optedCb || !optedCb.checked) return;
+    if (playerInfinite[name]) return;   // organiser — never recorded here
+
+    if (paidCb && paidCb.checked && isAutoBalancePaid(i)) {
+      toDeduct.push({ name, balance: playerBalances[name] });
+    } else if (paidCb && paidCb.checked) {
+      cashPaid.push(name);
+    } else {
+      optedUnpaid.push(name);
+    }
+  });
+
+  if (toDeduct.length === 0 && cashPaid.length === 0 && optedUnpaid.length === 0) {
+    alert("No players have opted in for this game yet.");
+    return;
+  }
+
+  const list = document.getElementById("modalDeductList");
+  list.innerHTML = "";
+
+  function addSection(icon, label, items) {
+    if (items.length === 0) return;
+    const hdr = document.createElement("li");
+    hdr.innerHTML = `<strong>${icon} ${label}</strong>`;
+    hdr.style.cssText = "list-style:none;margin-top:10px;margin-bottom:4px;margin-left:-18px;color:#333";
+    list.appendChild(hdr);
+    items.forEach(item => {
+      const li = document.createElement("li");
+      li.textContent = typeof item === "object"
+        ? `${item.name}  (R${item.balance} → R${item.balance - 35})`
+        : item;
+      list.appendChild(li);
+    });
+  }
+
+  addSection("💳", "Balance deductions (R35 each):", toDeduct);
+  addSection("💵", "Cash payments (recorded, no deduction):", cashPaid);
+  addSection("⏳", "Opted in, unpaid (recorded):", optedUnpaid);
+
+  document.getElementById("modalWarning").style.display = "none";
+  document.getElementById("confirmModal").classList.add("open");
+}
+
+function closeConfirmModal() {
+  document.getElementById("confirmModal").classList.remove("open");
+}
+
+async function saveGame() {
+  closeConfirmModal();
+  const dateStr  = document.getElementById("gameDate").value;   // ISO: "2026-04-02"
+  const gameDate = formatDate(dateStr);                          // "Wednesday, 2 April 2026"
+  const roster   = [];
+
+  currentPlayers.forEach((name, i) => {
+    const optedCb = document.getElementById(`opted-${i}`);
+    const paidCb  = document.getElementById(`paid-${i}`);
+    if (!optedCb || !optedCb.checked) return;
+    if (playerInfinite[name]) return;   // organiser not recorded in Games sheet
+
+    let status = "opted_in";
+    if (paidCb && paidCb.checked) {
+      status = isAutoBalancePaid(i) ? "paid_balance" : "paid_cash";
+    }
+    roster.push({ name, status });
+  });
+
+  const resultEl = document.getElementById("deductResult");
+  resultEl.style.display = "block";
+  resultEl.className     = "topup-msg";
+  resultEl.textContent   = "Saving game…";
+
+  try {
+    const res  = await fetch("/api/save-game", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game_id: dateStr, date: gameDate, players: roster }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    const deducted = data.results.filter(r => r.status === "ok");
+    const already  = data.results.filter(r => r.status === "already_deducted");
+    const fail     = data.results.filter(r =>
+      !["ok","already_deducted","recorded","organiser_skipped"].includes(r.status));
+
+    let msg = "";
+    if (deducted.length) msg += `✅ Deducted R35 from ${deducted.length} player(s). `;
+    if (already.length)  msg += `⏭️ ${already.length} already deducted. `;
+    if (fail.length)     msg += `⚠️ Issues: ${fail.map(r => r.name).join(", ")}`;
+    if (!msg) msg = "✅ Game saved.";
+
+    resultEl.className   = "topup-msg ok";
+    resultEl.textContent = msg.trim();
+
+    // Clear auto-tags for newly deducted players and protect them from re-deduction
+    deducted.forEach(({ name }) => {
+      const i = currentPlayers.indexOf(name);
+      if (i >= 0) {
+        const tag = document.getElementById(`autotag-${i}`);
+        if (tag) tag.style.display = "none";
+      }
+      loadedGameStatus[name] = "paid_balance";   // guard against polling re-tagging
+    });
+    // Also guard cash-paid and opted-in players recorded in this save
+    roster.forEach(({ name, status }) => {
+      if (!loadedGameStatus[name]) loadedGameStatus[name] = status;
+    });
+
+    secondsUntilRefresh = POLL_INTERVAL;
+    await refreshBalances();
+  } catch (err) {
+    resultEl.className   = "topup-msg err";
+    resultEl.textContent = `Error: ${err.message}`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  Top-up
+// ═══════════════════════════════════════════════════════
+function toggleTopup() {
+  const form   = document.getElementById("topupForm");
+  const toggle = document.getElementById("topupToggle");
+  toggle.textContent = form.classList.toggle("open") ? "▲ Close" : "＋ Add";
+}
+
+async function submitTopup() {
+  const player = document.getElementById("topupPlayer").value;
+  const amount = parseFloat(document.getElementById("topupAmount").value);
+  const date   = document.getElementById("topupDate").value;
+  const note   = document.getElementById("topupNote").value.trim() || "Top-up";
+
+  if (!player) { showTopupMsg("Please select a player.", "err"); return; }
+  if (!amount || amount <= 0) { showTopupMsg("Please enter a valid amount.", "err"); return; }
+
+  const ledgerDate = formatDateShort(date);
+  showTopupMsg("Adding…", "");
+
+  try {
+    const res  = await fetch("/api/topup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ player_name: player, amount, date: ledgerDate, note }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showTopupMsg(`✅ Added R${amount} to ${player}. New balance: R${data.new_balance}`, "ok");
+    document.getElementById("topupAmount").value = "";
+    document.getElementById("topupNote").value   = "";
+    await refreshBalances();
+  } catch (err) {
+    showTopupMsg(`Error: ${err.message}`, "err");
+  }
+}
+
+function showTopupMsg(text, type) {
+  const el = document.getElementById("topupMsg");
+  el.style.display = "block"; el.className = `topup-msg ${type}`; el.textContent = text;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Transfer Credit
+// ═══════════════════════════════════════════════════════
+function toggleTransfer() {
+  const form   = document.getElementById("transferForm");
+  const toggle = document.getElementById("transferToggle");
+  toggle.textContent = form.classList.toggle("open") ? "▲ Close" : "＋ Add";
+}
+
+async function submitTransfer() {
+  const from   = document.getElementById("transferFrom").value;
+  const to     = document.getElementById("transferTo").value;
+  const amount = parseFloat(document.getElementById("transferAmount").value);
+  const date   = document.getElementById("transferDate").value;
+  const note   = document.getElementById("transferNote").value.trim() || "Credit transfer";
+
+  if (!from)          { showTransferMsg("Please select the paying player.", "err"); return; }
+  if (!to)            { showTransferMsg("Please select the receiving player.", "err"); return; }
+  if (from === to)    { showTransferMsg("From and To players must be different.", "err"); return; }
+  if (!amount || amount <= 0) { showTransferMsg("Please enter a valid amount.", "err"); return; }
+
+  const ledgerDate = formatDateShort(date);
+  showTransferMsg("Recording…", "");
+
+  try {
+    const res  = await fetch("/api/transfer", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ from_player: from, to_player: to, amount, date: ledgerDate, note }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showTransferMsg(
+      `✅ R${amount} transferred from ${from} (now R${data.from.new_balance}) to ${to} (now R${data.to.new_balance})`,
+      "ok"
+    );
+    document.getElementById("transferAmount").value = "35";
+    document.getElementById("transferNote").value   = "";
+    await refreshBalances();
+  } catch (err) {
+    showTransferMsg(`Error: ${err.message}`, "err");
+  }
+}
+
+function showTransferMsg(text, type) {
+  const el = document.getElementById("transferMsg");
+  el.style.display = "block"; el.className = `transfer-msg ${type}`; el.textContent = text;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Copy to clipboard
+// ═══════════════════════════════════════════════════════
+function copyMsg(boxId, btnId) {
+  const text = document.getElementById(boxId).textContent;
+  if (!text || text.startsWith("Fill in") || text.startsWith("Connect")) return;
+  const btn = document.getElementById(btnId);
+
+  const done = () => {
+    btn.textContent = "✓ Copied!"; btn.classList.add("copied");
+    setTimeout(() => { btn.textContent = "📋 Copy to Clipboard"; btn.classList.remove("copied"); }, 2000);
+  };
+
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done);
+  } else {
+    const ta = Object.assign(document.createElement("textarea"), { value: text });
+    Object.assign(ta.style, { position: "fixed", opacity: "0" });
+    document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+    done();
+  }
+}
+</script>
+
+</body>
+</html>

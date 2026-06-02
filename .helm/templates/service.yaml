@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: sokkah
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sokkah.labels" . | nindent 4 }}
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: {{ .Values.ingress.host }}
+spec:
+  type: ClusterIP
+  selector:
+    app: sokkah
+  ports:
+    - name: http
+      port: 80
+      targetPort: 5555
+      protocol: TCP

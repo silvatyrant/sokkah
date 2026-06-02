@@ -1,0 +1,23 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Local data
+player_ledger.xlsx
+*.xlsx
+
+# macOS launch script (local only)
+*.command
+
+# Environment / secrets
+.env
+.env.*
+
+# Editor
+.DS_Store
+.idea/
+.vscode/

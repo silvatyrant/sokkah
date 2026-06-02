@@ -40,8 +40,9 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
           readinessProbe:
             httpGet:
-              path: /api/status
+              path: /healthz
               port: 5555
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 2
       restartPolicy: Always

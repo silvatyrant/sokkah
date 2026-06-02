@@ -311,9 +311,15 @@ def transfer_credit():
         return jsonify({"error": str(exc)}), 500
 
 
+@app.route("/healthz")
+def healthz():
+    """Kubernetes readiness probe — no DB round-trip."""
+    return jsonify({"ok": True}), 200
+
+
 @app.route("/api/status")
 def get_status():
-    """Health check."""
+    """Full health check including DB connectivity."""
     try:
         conn = get_db()
         cur  = conn.cursor()

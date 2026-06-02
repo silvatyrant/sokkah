@@ -20,6 +20,8 @@ spec:
       labels:
         app: sokkah
     spec:
+      imagePullSecrets:
+        - name: ghcr-secret
       containers:
         - name: sokkah
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}

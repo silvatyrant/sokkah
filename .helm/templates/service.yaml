@@ -7,6 +7,7 @@ metadata:
     {{- include "sokkah.labels" . | nindent 4 }}
   annotations:
     external-dns.alpha.kubernetes.io/hostname: {{ .Values.ingress.host }}
+    external-dns.alpha.kubernetes.io/target: "10.0.0.126"
 spec:
   type: ClusterIP
   selector:

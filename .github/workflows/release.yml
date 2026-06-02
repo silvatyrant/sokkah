@@ -76,8 +76,12 @@ jobs:
         run: |
           sed -i "s/^  tag: .*/  tag: \"${{ steps.validate.outputs.version }}\"/" .helm/values.yaml
           git add .helm/values.yaml
-          git commit -m "chore: update Helm image tag to ${{ steps.validate.outputs.version }}"
-          git push origin main
+          if git diff --cached --quiet; then
+            echo "Helm tag already up to date — no commit needed"
+          else
+            git commit -m "chore: update Helm image tag to ${{ steps.validate.outputs.version }}"
+            git push origin main
+          fi
 
       # ── 4. Create GitHub Release ──────────────────────────────────────────
 

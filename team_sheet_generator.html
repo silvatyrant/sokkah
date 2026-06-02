@@ -1089,7 +1089,6 @@ async function saveGame() {
     const optedCb = document.getElementById(`opted-${i}`);
     const paidCb  = document.getElementById(`paid-${i}`);
     if (!optedCb || !optedCb.checked) return;
-    if (playerInfinite[name]) return;
 
     let status = "opted_in";
     if (paidCb && paidCb.checked) {

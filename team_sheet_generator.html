@@ -402,9 +402,19 @@
           <input type="date" id="topupDate">
         </div>
         <div class="field">
-          <label>Note</label>
-          <input type="text" id="topupNote" placeholder="EFT / Cash">
+          <label>Source</label>
+          <select id="topupSource">
+            <option value="">Select…</option>
+            <option>FNB App</option>
+            <option>WhatsApp</option>
+            <option>Email</option>
+            <option>SMS</option>
+          </select>
         </div>
+      </div>
+      <div class="field">
+        <label>Time</label>
+        <input type="time" id="topupTime">
       </div>
       <button class="btn btn-blue" onclick="submitTopup()">Add Top-Up to Ledger</button>
       <div id="topupMsg" style="display:none" class="topup-msg"></div>
@@ -576,6 +586,7 @@ window.addEventListener("DOMContentLoaded", () => {
   buildTable(FALLBACK_PLAYERS);
   setNextWednesday();
   document.getElementById("topupDate").value      = new Date().toISOString().split("T")[0];
+  document.getElementById("topupTime").value      = new Date().toTimeString().slice(0, 5);
   document.getElementById("transferDate").value   = new Date().toISOString().split("T")[0];
   document.getElementById("refundDate").value     = new Date().toISOString().split("T")[0];
   updateRefundGameDateLabel();
@@ -970,7 +981,7 @@ function generateAll() {
 function generateTeamSheet() {
   const dateStr = document.getElementById("gameDate").value;
   const bibs    = document.getElementById("bibsBringer").value || "{BIBS_BRINGER}";
-  const gate    = document.getElementById("gateCode").value    || "{GATE_CODE}";
+  const gate    = document.getElementById("gateCode").value    || "N/A";
 
   const paid = [], unpaid = [];
   currentPlayers.forEach((_, i) => {
@@ -1201,10 +1212,15 @@ async function submitTopup() {
   const player = document.getElementById("topupPlayer").value;
   const amount = parseFloat(document.getElementById("topupAmount").value);
   const date   = document.getElementById("topupDate").value;
-  const note   = document.getElementById("topupNote").value.trim() || "Top-up";
+  const source = document.getElementById("topupSource").value;
+  const time   = document.getElementById("topupTime").value;
 
   if (!player) { showTopupMsg("Please select a player.", "err"); return; }
   if (!amount || amount <= 0) { showTopupMsg("Please enter a valid amount.", "err"); return; }
+  if (!source) { showTopupMsg("Please select a source.", "err"); return; }
+  if (!time)   { showTopupMsg("Please enter a time.", "err"); return; }
+
+  const note = `POP received via ${source} at ${formatTime(time)}.`;
 
   showTopupMsg("Adding…", "");
 
@@ -1217,11 +1233,16 @@ async function submitTopup() {
     if (data.error) throw new Error(data.error);
     showTopupMsg(`✅ Added R${amount} to ${player}. New balance: R${data.new_balance}`, "ok");
     document.getElementById("topupAmount").value = "";
-    document.getElementById("topupNote").value   = "";
+    document.getElementById("topupSource").value = "";
     await refreshBalances();
   } catch (err) {
     showTopupMsg(`Error: ${err.message}`, "err");
   }
+}
+
+function formatTime(hhmm) {
+  const [h, m] = hhmm.split(":");
+  return `${h}h${m}`;
 }
 
 function showTopupMsg(text, type) {

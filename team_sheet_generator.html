@@ -237,6 +237,9 @@
     .transfer-msg.ok  { background: var(--msg-ok-bg);  color: var(--msg-ok-text); }
     .transfer-msg.err { background: var(--msg-err-bg); color: var(--msg-err-text); }
 
+    #refundForm { display: none; margin-top: 10px; }
+    #refundForm.open { display: block; }
+
     /* ── Buttons ── */
     .btn {
       display: block; width: 100%; padding: 10px; border: none; border-radius: 8px;
@@ -439,6 +442,42 @@
       <div id="transferMsg" style="display:none" class="transfer-msg"></div>
     </div>
 
+    <!-- ── Refund panel ── -->
+    <div class="sec" style="margin-top:18px">
+      Refund
+      <span id="refundToggle" class="topup-toggle" onclick="toggleRefund()">＋ Add</span>
+    </div>
+    <div id="refundForm">
+      <div class="topup-grid">
+        <div class="field">
+          <label>Player</label>
+          <select id="refundPlayer"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>Amount (R)</label>
+          <input type="number" id="refundAmount" min="1" step="1" value="35">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="refundDate">
+        </div>
+        <div class="field">
+          <label>Note</label>
+          <input type="text" id="refundNote" placeholder="Refund">
+        </div>
+      </div>
+      <button class="btn btn-blue" onclick="submitRefund()">Refund Player</button>
+      <div id="refundMsg" style="display:none" class="topup-msg"></div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+        <div class="field" style="margin-bottom:8px">
+          <label>Whole game (uses the Game Date above)</label>
+        </div>
+        <button class="btn btn-outline" onclick="submitRefundGame()">🔁 Refund Everyone Who Paid — <span id="refundGameDateLabel"></span></button>
+        <div id="refundGameMsg" style="display:none" class="topup-msg"></div>
+      </div>
+    </div>
+
   </div>
 
   <!-- ══ RIGHT PANEL ═════════════════════════════════ -->
@@ -538,6 +577,8 @@ window.addEventListener("DOMContentLoaded", () => {
   setNextWednesday();
   document.getElementById("topupDate").value      = new Date().toISOString().split("T")[0];
   document.getElementById("transferDate").value   = new Date().toISOString().split("T")[0];
+  document.getElementById("refundDate").value     = new Date().toISOString().split("T")[0];
+  updateRefundGameDateLabel();
   generateAll();
   connectToServer();
   startPolling();
@@ -553,6 +594,7 @@ function setNextWednesday() {
 // ── Date change: auto-populate from ledger ──────────────────
 async function handleDateChange() {
   generateAll();
+  updateRefundGameDateLabel();
   if (!serverOnline) return;
 
   const dateStr = document.getElementById("gameDate").value;
@@ -620,9 +662,10 @@ function buildTable(names) {
   const tupSel  = document.getElementById("topupPlayer");
   const trfFrom = document.getElementById("transferFrom");
   const trfTo   = document.getElementById("transferTo");
+  const rfdSel  = document.getElementById("refundPlayer");
 
   tbody.innerHTML = "";
-  [bibsSel, tupSel, trfFrom, trfTo].forEach(s => { while (s.options.length > 1) s.remove(1); });
+  [bibsSel, tupSel, trfFrom, trfTo, rfdSel].forEach(s => { while (s.options.length > 1) s.remove(1); });
 
   names.forEach((name, i) => {
     const isOrg = name === ORGANISER;
@@ -646,6 +689,7 @@ function buildTable(names) {
       const o = document.createElement("option"); o.value = name; o.textContent = name; tupSel.appendChild(o);
       const o2 = document.createElement("option"); o2.value = name; o2.textContent = name; trfFrom.appendChild(o2);
       const o3 = document.createElement("option"); o3.value = name; o3.textContent = name; trfTo.appendChild(o3);
+      const o4 = document.createElement("option"); o4.value = name; o4.textContent = name; rfdSel.appendChild(o4);
     }
   });
 }
@@ -1230,6 +1274,90 @@ async function submitTransfer() {
 function showTransferMsg(text, type) {
   const el = document.getElementById("transferMsg");
   el.style.display = "block"; el.className = `transfer-msg ${type}`; el.textContent = text;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Refund
+// ═══════════════════════════════════════════════════════
+function toggleRefund() {
+  const form   = document.getElementById("refundForm");
+  const toggle = document.getElementById("refundToggle");
+  toggle.textContent = form.classList.toggle("open") ? "▲ Close" : "＋ Add";
+}
+
+function updateRefundGameDateLabel() {
+  const dateStr = document.getElementById("gameDate").value;
+  document.getElementById("refundGameDateLabel").textContent = dateStr ? formatDate(dateStr) : "…";
+}
+
+async function submitRefund() {
+  const player = document.getElementById("refundPlayer").value;
+  const amount = parseFloat(document.getElementById("refundAmount").value);
+  const date   = document.getElementById("refundDate").value;
+  const note   = document.getElementById("refundNote").value.trim() || "Refund";
+
+  if (!player) { showRefundMsg("Please select a player.", "err"); return; }
+  if (!amount || amount <= 0) { showRefundMsg("Please enter a valid amount.", "err"); return; }
+
+  showRefundMsg("Refunding…", "");
+
+  try {
+    const res  = await fetch("/api/refund", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ player_name: player, amount, date: formatDateShort(date), note }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showRefundMsg(`✅ Refunded R${amount} to ${player}. New balance: R${data.new_balance}`, "ok");
+    document.getElementById("refundNote").value = "";
+    await refreshBalances();
+  } catch (err) {
+    showRefundMsg(`Error: ${err.message}`, "err");
+  }
+}
+
+function showRefundMsg(text, type) {
+  const el = document.getElementById("refundMsg");
+  el.style.display = "block"; el.className = `topup-msg ${type}`; el.textContent = text;
+}
+
+async function submitRefundGame() {
+  const dateStr = document.getElementById("gameDate").value;
+  if (!dateStr) { showRefundGameMsg("Select a game date first.", "err"); return; }
+
+  const label = formatDate(dateStr);
+  if (!confirm(`Refund the game fee to everyone who paid by balance for ${label}? This can't be undone from here.`)) return;
+
+  showRefundGameMsg("Refunding…", "");
+
+  try {
+    const res  = await fetch("/api/refund-game", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ game_id: dateStr }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    const refunded = data.results.filter(r => r.status === "refunded");
+    const already  = data.results.filter(r => r.status === "already_refunded");
+    const fail     = data.results.filter(r => !["refunded","already_refunded"].includes(r.status));
+
+    let msg = "";
+    if (refunded.length) msg += `✅ Refunded ${refunded.length} player(s). `;
+    if (already.length)  msg += `⏭️ ${already.length} already refunded. `;
+    if (fail.length)     msg += `⚠️ Issues: ${fail.map(r => r.name).join(", ")}`;
+    if (!msg) msg = "Nothing to refund.";
+
+    showRefundGameMsg(msg.trim(), fail.length ? "err" : "ok");
+    await refreshBalances();
+  } catch (err) {
+    showRefundGameMsg(`Error: ${err.message}`, "err");
+  }
+}
+
+function showRefundGameMsg(text, type) {
+  const el = document.getElementById("refundGameMsg");
+  el.style.display = "block"; el.className = `topup-msg ${type}`; el.textContent = text;
 }
 
 // ═══════════════════════════════════════════════════════

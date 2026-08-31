@@ -135,6 +135,107 @@ def add_topup():
         return jsonify({"error": str(exc)}), 500
 
 
+@app.route("/api/refund", methods=["POST"])
+def add_refund():
+    """Credit a single player's balance back (e.g. a mischarge or one-off refund)."""
+    data       = request.json or {}
+    name       = data.get("player_name", "").strip()
+    note       = data.get("note", "Refund").strip() or "Refund"
+    txn_date   = _parse_date(data.get("date", "")) or date.today()
+    try:
+        amount = float(data.get("amount", GAME_COST))
+    except (ValueError, TypeError):
+        return jsonify({"error": "Invalid amount"}), 400
+    if not name or amount <= 0:
+        return jsonify({"error": "Invalid player or amount"}), 400
+
+    try:
+        conn = get_db()
+        cur  = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        p    = _get_player(cur, name)
+        if not p:
+            return jsonify({"error": f'Player "{name}" not found'}), 404
+
+        cur.execute(
+            "INSERT INTO transactions (player_id, txn_date, description, topup, deduction) "
+            "VALUES (%s, %s, %s, %s, 0)",
+            (p["id"], txn_date, note, amount)
+        )
+        conn.commit()
+        new_balance = _calc_balance(cur, p["id"], float(p["opening_balance"]))
+        cur.close(); conn.close()
+        return jsonify({"name": name, "new_balance": new_balance})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+@app.route("/api/refund-game", methods=["POST"])
+def refund_game():
+    """
+    Refund the game fee to every player who paid by balance for a given game
+    (e.g. the game was cancelled). Idempotent: a player already refunded for
+    this game (matched by description) is skipped, not double-credited.
+    Payload: { game_id: "2026-08-19", amount?: 35, note?: "..." }
+    """
+    data    = request.json or {}
+    game_id = data.get("game_id", "").strip()
+    if not game_id:
+        return jsonify({"error": "game_id required"}), 400
+
+    game_id_date = _parse_date(game_id)
+    try:
+        amount = float(data.get("amount", GAME_COST))
+    except (ValueError, TypeError):
+        return jsonify({"error": "Invalid amount"}), 400
+    if amount <= 0:
+        return jsonify({"error": "Amount must be greater than zero"}), 400
+
+    try:
+        conn = get_db()
+        cur  = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+
+        cur.execute(
+            "SELECT player_name FROM games WHERE game_id = %s AND status = 'paid_balance' "
+            "ORDER BY player_name",
+            (game_id_date,)
+        )
+        names = [r["player_name"] for r in cur.fetchall()]
+        if not names:
+            return jsonify({"error": "No balance payments found for that game"}), 404
+
+        note = data.get("note", "").strip() or f"Refund – game cancelled ({_iso_to_formatted(game_id)})"
+        txn_date = date.today()
+        results  = []
+
+        for name in names:
+            player = _get_player(cur, name)
+            if not player:
+                results.append({"name": name, "status": "not_found"})
+                continue
+
+            cur.execute(
+                "SELECT 1 FROM transactions WHERE player_id = %s AND description = %s LIMIT 1",
+                (player["id"], note)
+            )
+            if cur.fetchone():
+                results.append({"name": name, "status": "already_refunded"})
+                continue
+
+            cur.execute(
+                "INSERT INTO transactions (player_id, txn_date, description, topup, deduction) "
+                "VALUES (%s, %s, %s, %s, 0)",
+                (player["id"], txn_date, note, amount)
+            )
+            new_bal = _calc_balance(cur, player["id"], float(player["opening_balance"]))
+            results.append({"name": name, "status": "refunded", "new_balance": new_bal})
+
+        conn.commit()
+        cur.close(); conn.close()
+        return jsonify({"results": results, "note": note})
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
 @app.route("/api/save-game", methods=["POST"])
 def save_game():
     """

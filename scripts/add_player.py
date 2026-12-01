@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """
+LEGACY: only updates the old Excel ledger, not the app's database.
+To add a player to the app, use Add Player on the Players tab.
+
 Add a new player to the ledger by cloning an existing player sheet.
 Usage:  .venv/bin/python3 add_player.py "Player Name" <opening_balance>
 """

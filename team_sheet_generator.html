@@ -138,11 +138,27 @@
     #statusBanner.offline #statusDot { background: #fff; }
     #statusBanner.syncing #statusDot { background: #FFD54F; }
 
+    /* ── Main tabs (separate from the Team Sheet / Balances tabs) ── */
+    .main-tabs {
+      display: flex; gap: 4px; padding: 0 18px;
+      background: var(--surface); box-shadow: 0 1px 5px var(--shadow);
+    }
+    .main-tab {
+      padding: 12px 18px; font-size: 0.9rem; font-weight: bold; text-decoration: none;
+      color: var(--text-muted); border-bottom: 3px solid transparent; white-space: nowrap;
+    }
+    .main-tab:hover  { color: var(--accent); }
+    .main-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .page { display: none; }
+    .page.active { display: block; }
+
     /* ── Layout ── */
     .container {
       display: grid; grid-template-columns: 1fr 1fr;
       gap: 18px; padding: 18px; max-width: 1200px; margin: 0 auto;
     }
+    .container.finances { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .container.finances, #page-players .container { align-items: start; }
     .panel { background: var(--surface); border-radius: 10px; padding: 18px; box-shadow: 0 1px 5px var(--shadow); transition: background 0.2s; }
 
     /* ── Section titles ── */
@@ -157,6 +173,7 @@
     .field { margin-bottom: 10px; }
     .field label { display: block; font-size: 0.78rem; font-weight: bold; color: var(--text-muted); margin-bottom: 4px; }
     .field input[type="date"],
+    .field input[type="time"],
     .field input[type="text"],
     .field input[type="number"],
     .field select {
@@ -217,28 +234,18 @@
     .duties-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 
     /* ── Top-up panel ── */
-    .topup-toggle {
-      display: flex; align-items: center; gap: 6px;
-      font-size: 0.78rem; font-weight: bold; color: var(--blue);
-      cursor: pointer; margin-top: 4px; user-select: none; float: right;
-    }
-    .topup-toggle:hover { text-decoration: underline; }
-    #topupForm { display: none; margin-top: 10px; }
-    #topupForm.open { display: block; }
+    .form-hint { font-size: 0.75rem; color: var(--text-muted); }
+
     .topup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .topup-msg { font-size: 0.8rem; margin-top: 6px; padding: 6px 10px; border-radius: 5px; }
     .topup-msg.ok  { background: var(--msg-ok-bg);  color: var(--msg-ok-text); }
     .topup-msg.err { background: var(--msg-err-bg); color: var(--msg-err-text); }
 
-    #transferForm { display: none; margin-top: 10px; }
-    #transferForm.open { display: block; }
     .transfer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .transfer-msg { font-size: 0.8rem; margin-top: 6px; padding: 6px 10px; border-radius: 5px; }
     .transfer-msg.ok  { background: var(--msg-ok-bg);  color: var(--msg-ok-text); }
     .transfer-msg.err { background: var(--msg-err-bg); color: var(--msg-err-text); }
 
-    #refundForm { display: none; margin-top: 10px; }
-    #refundForm.open { display: block; }
 
     /* ── Buttons ── */
     .btn {
@@ -303,7 +310,12 @@
 
     #refreshBar { font-size: 0.72rem; color: var(--text-faint); text-align: right; margin-top: 4px; }
 
+    @media (max-width: 1000px) {
+      .container.finances { grid-template-columns: 1fr; }
+    }
     @media (max-width: 760px) {
+      .main-tabs { padding: 0; gap: 0; }
+      .main-tab  { flex: 1; padding: 12px 4px; text-align: center; }
       .container { grid-template-columns: 1fr; }
       .preview-panel { position: static; }
       .duties-grid, .topup-grid { grid-template-columns: 1fr; }
@@ -330,7 +342,15 @@
   </div>
 </header>
 
-<!-- ── Main layout ──────────────────────────────────── -->
+<!-- ── Main tabs ────────────────────────────────────── -->
+<nav class="main-tabs" aria-label="Main">
+  <a class="main-tab active" href="#games" data-page="games" aria-current="page">⚽ Games</a>
+  <a class="main-tab" href="#finances" data-page="finances">💳 Finances</a>
+  <a class="main-tab" href="#players" data-page="players">👥 Players</a>
+</nav>
+
+<!-- ══ GAMES ═════════════════════════════════════════ -->
+<main id="page-games" class="page active">
 <div class="container">
 
   <!-- ══ LEFT PANEL ══════════════════════════════════ -->
@@ -382,112 +402,6 @@
       </div>
     </div>
 
-    <!-- ── Top-up panel ── -->
-    <div class="sec" style="margin-top:18px">
-      Record Top-Up
-      <span id="topupToggle" class="topup-toggle" onclick="toggleTopup()">＋ Add</span>
-    </div>
-    <div id="topupForm">
-      <div class="topup-grid">
-        <div class="field">
-          <label>Player</label>
-          <select id="topupPlayer"><option value="">Select…</option></select>
-        </div>
-        <div class="field">
-          <label>Amount (R)</label>
-          <input type="number" id="topupAmount" min="1" step="1" placeholder="e.g. 105">
-        </div>
-        <div class="field">
-          <label>Date</label>
-          <input type="date" id="topupDate">
-        </div>
-        <div class="field">
-          <label>Source</label>
-          <select id="topupSource">
-            <option value="">Select…</option>
-            <option>FNB App</option>
-            <option>WhatsApp</option>
-            <option>Email</option>
-            <option>SMS</option>
-          </select>
-        </div>
-      </div>
-      <div class="field">
-        <label>Time</label>
-        <input type="time" id="topupTime">
-      </div>
-      <button class="btn btn-blue" onclick="submitTopup()">Add Top-Up to Ledger</button>
-      <div id="topupMsg" style="display:none" class="topup-msg"></div>
-    </div>
-
-    <!-- ── Transfer Credit panel ── -->
-    <div class="sec" style="margin-top:18px">
-      Transfer Credit
-      <span id="transferToggle" class="topup-toggle" onclick="toggleTransfer()">＋ Add</span>
-    </div>
-    <div id="transferForm">
-      <div class="transfer-grid">
-        <div class="field">
-          <label>From (pays)</label>
-          <select id="transferFrom"><option value="">Select…</option></select>
-        </div>
-        <div class="field">
-          <label>To (receives)</label>
-          <select id="transferTo"><option value="">Select…</option></select>
-        </div>
-        <div class="field">
-          <label>Amount (R)</label>
-          <input type="number" id="transferAmount" min="1" step="1" value="35">
-        </div>
-        <div class="field">
-          <label>Date</label>
-          <input type="date" id="transferDate">
-        </div>
-      </div>
-      <div class="field">
-        <label>Note</label>
-        <input type="text" id="transferNote" placeholder="Credit transfer">
-      </div>
-      <button class="btn btn-blue" onclick="submitTransfer()">Record Transfer</button>
-      <div id="transferMsg" style="display:none" class="transfer-msg"></div>
-    </div>
-
-    <!-- ── Refund panel ── -->
-    <div class="sec" style="margin-top:18px">
-      Refund
-      <span id="refundToggle" class="topup-toggle" onclick="toggleRefund()">＋ Add</span>
-    </div>
-    <div id="refundForm">
-      <div class="topup-grid">
-        <div class="field">
-          <label>Player</label>
-          <select id="refundPlayer"><option value="">Select…</option></select>
-        </div>
-        <div class="field">
-          <label>Amount (R)</label>
-          <input type="number" id="refundAmount" min="1" step="1" value="35">
-        </div>
-        <div class="field">
-          <label>Date</label>
-          <input type="date" id="refundDate">
-        </div>
-        <div class="field">
-          <label>Note</label>
-          <input type="text" id="refundNote" placeholder="Refund">
-        </div>
-      </div>
-      <button class="btn btn-blue" onclick="submitRefund()">Refund Player</button>
-      <div id="refundMsg" style="display:none" class="topup-msg"></div>
-
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
-        <div class="field" style="margin-bottom:8px">
-          <label>Whole game (uses the Game Date above)</label>
-        </div>
-        <button class="btn btn-outline" onclick="submitRefundGame()">🔁 Refund Everyone Who Paid — <span id="refundGameDateLabel"></span></button>
-        <div id="refundGameMsg" style="display:none" class="topup-msg"></div>
-      </div>
-    </div>
-
   </div>
 
   <!-- ══ RIGHT PANEL ═════════════════════════════════ -->
@@ -523,6 +437,148 @@
 
   </div>
 </div>
+</main>
+
+<!-- ══ FINANCES ══════════════════════════════════════ -->
+<main id="page-finances" class="page">
+<div class="container finances">
+  <div class="panel">
+    <!-- ── Top-up panel ── -->
+    <div class="sec">Record Top-Up</div>
+    <div id="topupForm">
+      <div class="topup-grid">
+        <div class="field">
+          <label>Player</label>
+          <select id="topupPlayer"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>Amount (R)</label>
+          <input type="number" id="topupAmount" min="1" step="1" placeholder="e.g. 105">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="topupDate">
+        </div>
+        <div class="field">
+          <label>Source</label>
+          <select id="topupSource">
+            <option value="">Select…</option>
+            <option>FNB App</option>
+            <option>WhatsApp</option>
+            <option>Email</option>
+            <option>SMS</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Time</label>
+        <input type="time" id="topupTime">
+      </div>
+      <button class="btn btn-blue" onclick="submitTopup()">Add Top-Up to Ledger</button>
+      <div id="topupMsg" style="display:none" class="topup-msg"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <!-- ── Transfer Credit panel ── -->
+    <div class="sec">Transfer Credit</div>
+    <div id="transferForm">
+      <div class="transfer-grid">
+        <div class="field">
+          <label>From (pays)</label>
+          <select id="transferFrom"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>To (receives)</label>
+          <select id="transferTo"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>Amount (R)</label>
+          <input type="number" id="transferAmount" min="1" step="1" value="35">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="transferDate">
+        </div>
+      </div>
+      <div class="field">
+        <label>Note</label>
+        <input type="text" id="transferNote" placeholder="Credit transfer">
+      </div>
+      <button class="btn btn-blue" onclick="submitTransfer()">Record Transfer</button>
+      <div id="transferMsg" style="display:none" class="transfer-msg"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <!-- ── Refund panel ── -->
+    <div class="sec">Refund</div>
+    <div id="refundForm">
+      <div class="topup-grid">
+        <div class="field">
+          <label>Player</label>
+          <select id="refundPlayer"><option value="">Select…</option></select>
+        </div>
+        <div class="field">
+          <label>Amount (R)</label>
+          <input type="number" id="refundAmount" min="1" step="1" value="35">
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input type="date" id="refundDate">
+        </div>
+        <div class="field">
+          <label>Note</label>
+          <input type="text" id="refundNote" placeholder="Refund">
+        </div>
+      </div>
+      <button class="btn btn-blue" onclick="submitRefund()">Refund Player</button>
+      <div id="refundMsg" style="display:none" class="topup-msg"></div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+        <div class="field" style="margin-bottom:8px">
+          <label>Whole game (uses the date selected on the Games tab)</label>
+        </div>
+        <button class="btn btn-outline" onclick="submitRefundGame()">🔁 Refund Everyone Who Paid — <span id="refundGameDateLabel"></span></button>
+        <div id="refundGameMsg" style="display:none" class="topup-msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+
+<!-- ══ PLAYERS ═══════════════════════════════════════ -->
+<main id="page-players" class="page">
+<div class="container">
+  <div class="panel">
+    <!-- ── Add Player panel ── -->
+    <div class="sec">Add Player</div>
+    <div id="addPlayerForm">
+      <div class="topup-grid">
+        <div class="field">
+          <label for="newPlayerName">Name</label>
+          <input type="text" id="newPlayerName" maxlength="80" autocomplete="off" placeholder="e.g. Name Surname">
+        </div>
+        <div class="field">
+          <label for="newPlayerBalance">Opening balance (R)</label>
+          <input type="number" id="newPlayerBalance" min="0" max="100000" step="0.01" value="0">
+        </div>
+      </div>
+      <div class="form-hint">If they've just paid, leave this at 0 and use Record Top-Up, so the payment is in the ledger.</div>
+      <button id="addPlayerBtn" class="btn btn-blue" onclick="submitAddPlayer()">Add Player</button>
+      <div id="addPlayerMsg" style="display:none" class="topup-msg" role="status"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="sec">All Players (<span id="playerCount">0</span>)</div>
+    <table class="players-table">
+      <thead><tr><th class="left">Player</th><th>Balance</th></tr></thead>
+      <tbody id="allPlayersList"></tbody>
+    </table>
+  </div>
+</div>
+</main>
 
 <!-- ── Confirm modal ─────────────────────────────────── -->
 <div class="modal-overlay" id="confirmModal">
@@ -583,6 +639,7 @@ let loadedGameStatus  = {};
 // ═══════════════════════════════════════════════════════
 window.addEventListener("DOMContentLoaded", () => {
   applyThemeIcon();
+  showPage();
   buildTable(FALLBACK_PLAYERS);
   setNextWednesday();
   document.getElementById("topupDate").value      = new Date().toISOString().split("T")[0];
@@ -594,6 +651,22 @@ window.addEventListener("DOMContentLoaded", () => {
   connectToServer();
   startPolling();
 });
+
+window.addEventListener("hashchange", showPage);
+
+// Show the main tab named in the URL (#games, #finances or #players).
+// Other tabs are only hidden, so ticks and part-filled forms are kept.
+function showPage() {
+  const wanted = location.hash.slice(1);
+  const page   = ["games", "finances", "players"].includes(wanted) ? wanted : "games";
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `page-${page}`));
+  document.querySelectorAll(".main-tab").forEach(t => {
+    const active = t.dataset.page === page;
+    t.classList.toggle("active", active);
+    if (active) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+  });
+  window.scrollTo(0, 0);
+}
 
 function setNextWednesday() {
   const now  = new Date();
@@ -675,8 +748,12 @@ function buildTable(names) {
   const trfTo   = document.getElementById("transferTo");
   const rfdSel  = document.getElementById("refundPlayer");
 
+  // Rebuilding clears the dropdowns, so remember what was selected in each one
+  const selects  = [bibsSel, tupSel, trfFrom, trfTo, rfdSel];
+  const selected = selects.map(s => s.value);
+
   tbody.innerHTML = "";
-  [bibsSel, tupSel, trfFrom, trfTo, rfdSel].forEach(s => { while (s.options.length > 1) s.remove(1); });
+  selects.forEach(s => { while (s.options.length > 1) s.remove(1); });
 
   names.forEach((name, i) => {
     const isOrg = name === ORGANISER;
@@ -685,7 +762,7 @@ function buildTable(names) {
     if (isOrg) tr.dataset.organiser = "true";
     tr.innerHTML = `
       <td class="left">
-        ${name}
+        <span class="player-name"></span>
         <span class="tag balance"   id="autotag-${i}"  style="display:none">💳 balance</span>
         <span class="tag organiser" id="orgtag-${i}"   style="display:none">🏟️ organiser</span>
       </td>
@@ -693,6 +770,7 @@ function buildTable(names) {
       <td><input type="checkbox" id="opted-${i}" onchange="handleOpted(${i})"></td>
       <td><input type="checkbox" id="paid-${i}"  onchange="handlePaid(${i})" disabled></td>
     `;
+    tr.querySelector(".player-name").textContent = name;   // never as HTML: names are typed in by users
     tbody.appendChild(tr);
 
     const ob = document.createElement("option"); ob.value = name; ob.textContent = name; bibsSel.appendChild(ob);
@@ -703,6 +781,13 @@ function buildTable(names) {
       const o4 = document.createElement("option"); o4.value = name; o4.textContent = name; rfdSel.appendChild(o4);
     }
   });
+
+  selects.forEach((s, i) => {
+    s.value = selected[i];
+    if (s.selectedIndex < 0) s.value = "";   // that player is no longer listed
+  });
+
+  renderAllPlayers();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -769,19 +854,7 @@ function applyServerData(players) {
     const pill     = document.getElementById(`bal-${i}`);
     const orgTag   = document.getElementById(`orgtag-${i}`);
 
-    if (pill) {
-      if (infinite) {
-        pill.className   = "bal-pill infinite"; pill.textContent = "∞";
-      } else if (balance === undefined) {
-        pill.className   = "bal-pill dash";     pill.textContent = "–";
-      } else if (balance >= 35) {
-        pill.className   = "bal-pill ok";       pill.textContent = `R${balance}`;
-      } else if (balance > 0) {
-        pill.className   = "bal-pill low";      pill.textContent = `R${balance}`;
-      } else {
-        pill.className   = "bal-pill zero";     pill.textContent = "R0";
-      }
-    }
+    if (pill) setBalancePill(pill, name);
 
     if (orgTag) orgTag.style.display = infinite ? "inline" : "none";
 
@@ -802,7 +875,39 @@ function applyServerData(players) {
     }
   });
 
+  renderAllPlayers();
   generateAll();
+}
+
+function setBalancePill(pill, name) {
+  const balance = playerBalances[name];
+  if (playerInfinite[name]) {
+    pill.className = "bal-pill infinite"; pill.textContent = "∞";
+  } else if (balance === undefined) {
+    pill.className = "bal-pill dash";     pill.textContent = "–";
+  } else if (balance >= 35) {
+    pill.className = "bal-pill ok";       pill.textContent = `R${balance}`;
+  } else if (balance > 0) {
+    pill.className = "bal-pill low";      pill.textContent = `R${balance}`;
+  } else {
+    pill.className = "bal-pill zero";     pill.textContent = "R0";
+  }
+}
+
+// Read-only list on the Players tab
+function renderAllPlayers() {
+  const tbody = document.getElementById("allPlayersList");
+  tbody.innerHTML = "";
+  currentPlayers.forEach(name => {
+    const row      = tbody.insertRow();
+    const nameCell = row.insertCell();
+    nameCell.className   = "left";
+    nameCell.textContent = name;
+    const pill = document.createElement("span");
+    setBalancePill(pill, name);
+    row.insertCell().appendChild(pill);
+  });
+  document.getElementById("playerCount").textContent = currentPlayers.length;
 }
 
 async function refreshBalances() {
@@ -1200,14 +1305,51 @@ async function saveGame() {
 }
 
 // ═══════════════════════════════════════════════════════
-//  Top-up
+//  Add player
 // ═══════════════════════════════════════════════════════
-function toggleTopup() {
-  const form   = document.getElementById("topupForm");
-  const toggle = document.getElementById("topupToggle");
-  toggle.textContent = form.classList.toggle("open") ? "▲ Close" : "＋ Add";
+async function submitAddPlayer() {
+  const nameEl    = document.getElementById("newPlayerName");
+  const balanceEl = document.getElementById("newPlayerBalance");
+  const btn       = document.getElementById("addPlayerBtn");
+  const name      = nameEl.value.trim().replace(/\s+/g, " ");
+  const opening   = Number(balanceEl.value);   // blank counts as 0
+
+  if (!name) { showAddPlayerMsg("Please enter a name.", "err"); return; }
+  if (!balanceEl.checkValidity()) {
+    showAddPlayerMsg("Opening balance must be between R0 and R100000, in rands and cents.", "err");
+    return;
+  }
+  if (!confirm(`Add ${name} with an opening balance of R${opening}? Players can't be renamed or removed here.`)) return;
+
+  btn.disabled = true;
+  showAddPlayerMsg("Adding…", "");
+
+  try {
+    const res  = await fetch("/api/players", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, opening_balance: opening }),
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    showAddPlayerMsg(`✅ Added ${data.name}. Balance: R${data.balance}`, "ok");
+    nameEl.value    = "";
+    balanceEl.value = "0";
+    await (serverOnline ? refreshBalances() : connectToServer());
+  } catch (err) {
+    showAddPlayerMsg(`Error: ${err.message}`, "err");
+  } finally {
+    btn.disabled = false;
+  }
 }
 
+function showAddPlayerMsg(text, type) {
+  const el = document.getElementById("addPlayerMsg");
+  el.style.display = "block"; el.className = `topup-msg ${type}`; el.textContent = text;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Top-up
+// ═══════════════════════════════════════════════════════
 async function submitTopup() {
   const player = document.getElementById("topupPlayer").value;
   const amount = parseFloat(document.getElementById("topupAmount").value);
@@ -1253,12 +1395,6 @@ function showTopupMsg(text, type) {
 // ═══════════════════════════════════════════════════════
 //  Transfer Credit
 // ═══════════════════════════════════════════════════════
-function toggleTransfer() {
-  const form   = document.getElementById("transferForm");
-  const toggle = document.getElementById("transferToggle");
-  toggle.textContent = form.classList.toggle("open") ? "▲ Close" : "＋ Add";
-}
-
 async function submitTransfer() {
   const from   = document.getElementById("transferFrom").value;
   const to     = document.getElementById("transferTo").value;
@@ -1300,12 +1436,6 @@ function showTransferMsg(text, type) {
 // ═══════════════════════════════════════════════════════
 //  Refund
 // ═══════════════════════════════════════════════════════
-function toggleRefund() {
-  const form   = document.getElementById("refundForm");
-  const toggle = document.getElementById("refundToggle");
-  toggle.textContent = form.classList.toggle("open") ? "▲ Close" : "＋ Add";
-}
-
 function updateRefundGameDateLabel() {
   const dateStr = document.getElementById("gameDate").value;
   document.getElementById("refundGameDateLabel").textContent = dateStr ? formatDate(dateStr) : "…";

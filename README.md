@@ -6,7 +6,14 @@ A local web app for managing a weekly Wednesday 5-a-side football group. Handles
 
 ## Features
 
+The app has three tabs:
+
+- **Games** – game date, roster, balance deductions and duties, plus the Team Sheet and Balances messages
+- **Finances** – top-ups, credit transfers and refunds
+- **Players** – add players and see everyone's balance
+
 - **Player balances** – track credits, top-ups, and game deductions per player
+- **Add players** – create a player with an optional opening balance on the Players tab
 - **Game roster** – opt players in, mark payment method (balance or cash), save the roster
 - **Team sheet generator** – produces a formatted WhatsApp message with the squad, unpaid list, bibs duty, and gate code
 - **Top-up recording** – log EFT or cash payments directly from the UI
@@ -108,7 +115,7 @@ Open [http://localhost:5555](http://localhost:5555) in your browser.
 ## Utility scripts
 
 ### `add_player.py`
-Add a new player to the Excel ledger (legacy — use the Supabase dashboard or extend the UI for new players post-migration).
+**Legacy:** only updates the old Excel ledger, so players added this way won't appear in the app. Use **Add Player** on the app's **Players** tab instead.
 
 ```bash
 .venv/bin/python3 add_player.py "Player Name" <opening_balance>
@@ -128,6 +135,7 @@ Fix a game that was recorded against the wrong date in the Excel ledger. Configu
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/players` | All players with current balances |
+| `POST` | `/api/players` | Create a player (`name`, optional `opening_balance`) |
 | `GET` | `/api/game?game_id=YYYY-MM-DD` | Roster for a specific game |
 | `POST` | `/api/save-game` | Save roster and process deductions |
 | `POST` | `/api/topup` | Record a top-up for a player |

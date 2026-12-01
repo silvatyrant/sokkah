@@ -3,13 +3,16 @@
 
 from flask import Flask, jsonify, request, send_from_directory
 from datetime import date, datetime
-import os, psycopg2, psycopg2.extras
+import math, os, psycopg2, psycopg2.extras
 
 app = Flask(__name__)
 
 BASE_DIR     = os.path.dirname(os.path.abspath(__file__))
 DATABASE_URL = os.environ["DATABASE_URL"]
 GAME_COST    = 35
+
+MAX_NAME_LENGTH     = 80
+MAX_OPENING_BALANCE = 100_000
 
 # Players whose balance is treated as infinite on the frontend (organisers).
 # Excluded from ledger deductions and the balances message.
@@ -100,6 +103,58 @@ def get_players():
         return jsonify({"players": players, "game_cost": GAME_COST})
     except Exception as exc:
         return jsonify({"error": str(exc)}), 500
+
+
+@app.route("/api/players", methods=["POST"])
+def add_player():
+    """
+    Create a new player.
+    Payload: { name: "Player Name", opening_balance?: 0 }
+    Names are unique regardless of case or extra spaces.
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("name"), str):
+        return jsonify({"error": "Player name is required"}), 400
+
+    name = " ".join(data["name"].split())
+    if not name:
+        return jsonify({"error": "Player name is required"}), 400
+    if len(name) > MAX_NAME_LENGTH or not name.isprintable():
+        return jsonify({"error": f"Player name must be {MAX_NAME_LENGTH} characters or fewer, "
+                                 "with no special control characters"}), 400
+
+    try:
+        opening = float(data.get("opening_balance", 0))
+    except (ValueError, TypeError, OverflowError):
+        return jsonify({"error": "Invalid opening balance"}), 400
+    if not math.isfinite(opening) or not 0 <= opening <= MAX_OPENING_BALANCE:
+        return jsonify({"error": f"Opening balance must be between R0 and R{MAX_OPENING_BALANCE}"}), 400
+    opening = round(opening, 2)
+
+    conn = None
+    try:
+        conn = get_db()
+        cur  = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute("SELECT name FROM players WHERE LOWER(name) = LOWER(%s)", (name,))
+        existing = cur.fetchone()
+        if existing:
+            return jsonify({"error": f'"{existing["name"]}" already exists'}), 409
+
+        # ON CONFLICT covers the same name being added twice at the same moment
+        cur.execute(
+            "INSERT INTO players (name, is_infinite, opening_balance) VALUES (%s, FALSE, %s) "
+            "ON CONFLICT (name) DO NOTHING RETURNING id",
+            (name, opening)
+        )
+        if not cur.fetchone():
+            return jsonify({"error": f'"{name}" already exists'}), 409
+        conn.commit()
+        return jsonify({"name": name, "balance": opening}), 201
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+    finally:
+        if conn:
+            conn.close()
 
 
 @app.route("/api/topup", methods=["POST"])
